@@ -1,0 +1,5 @@
+﻿WORK ITEM,WORK ITEM DESCRIPTION 
+Cable Reel,"Cable & Slip Ring , Sensor 상태 점검(파손,외형 오염), Cable 상태(cable twist ,외피)"
+Twist lock,"상태점검 - Limit &  육안 점검, Motor & Brake 작동(진동, 소음 등), 트위스트락/언락 센서
+엔코더, 케이블 데미지 & 정렬검사"
+Twist Lock,"트위스트 락 핀-상태 검사(혹은 100,000시간 운전시-비파괴 테스트)|트위스트 락 플레이트 및 가이드-상태 검사, 작동 테스트/트위스트 락 핀 및 가이드 검사/필요시 교환"
