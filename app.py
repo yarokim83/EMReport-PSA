@@ -36,7 +36,7 @@ class ClassificationApp:
         map_frame = tk.LabelFrame(root, text="Task List Mapping File (Optional)")
         map_frame.pack(fill="x", padx=10, pady=5)
         
-        self.map_path_var = tk.StringVar(value=r"C:\Users\baewoong.kim\.gemini\EMReport\HPNT QC TC WORK ITEM LIST.xlsx")
+        self.map_path_var = tk.StringVar(value=r"C:\Users\baewoong.kim\.gemini\EMReport\Work Code.xlsx")
         self.entry_map = tk.Entry(map_frame, textvariable=self.map_path_var, width=50)
         self.entry_map.pack(side="left", padx=10, pady=10, expand=True, fill="x")
         

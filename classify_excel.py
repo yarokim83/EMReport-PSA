@@ -8,11 +8,13 @@ import re
 def get_qc_categories():
     # Priority 1: Technical Codes (Specific & Unique)
     return {
-        'SPD': ['spd', 'spreader', 'flipper', '스프레더', '스프레다', '플리퍼', '트림', '스큐', 'trim', 'skew', 'spr', '착상', 'spss', '리스트', 'list', '헤드', 'headblock', 'head', '랜딩', 'landing'],
+        # TTDS: Absolute top priority – must precede Twin and SPD
+        'TTDS': ['ttds', '컨테이너감지', '20피트감지', '컨테이너 감지'],
+        'Twin': ['twin', '트윈'],
+        'SPD': ['spd', 'spreader', 'flipper', '스프레더', '스프레다', '플리퍼', '트림', '스큐', 'trim', 'skew', 'spr', 'spss', '리스트', 'list', '헤드', 'headblock', 'head'],
         'Camera': ['camera', 'cctv', '카메라', 'cnrs'],
         'SPSS': ['spss', 'scanner', '스캐너'],
         'CPS': ['cps', 'cable protection', '씨피에스'],
-        'Twin': ['twin', '트윈'],
         
         # Priority 2: Specific Machinery Parts
         'Twistlock': ['twistlock', 'twist lock', 'tl', 'cone', '트위스트', '트위스트락', '콘', '락', 'lock'],
@@ -22,7 +24,7 @@ def get_qc_categories():
         'Festoon': ['festoon', '페스툰'],
         'Backreach': ['backreach', 'back reach', '백리치'],
         
-        # Priority 3: Large Assembly (Avoid greedy terms like 'brake' or 'cable' here)
+        # Priority 3: Large Assembly
         'Trolley': ['trolley', '횡행', '트롤리', '횡횅'],
         'Gantry': ['gantry', 'gocr', '주행', '갠트리', 'wheel', '휠'],
         'Hoist': ['hoist', 'hoisting', '호이스트', '권상', 'erc', '전자캠', 'cam'],
@@ -37,11 +39,12 @@ def get_armgc_categories():
     # Priority 1: Technical Codes for ARMGC (TC)
     return {
         'M/M': ['m/m', 'man machine', 'man-machine', '마이크로모션', 'micro motion', 'micromotion', '마이크로 모션'],
-        'SPD': ['spd', 'spreader', '스프레더', '스프레다', 'flipper', '플리퍼', 'trim', 'skew', '트림', '스큐', 'landing', '랜딩', 'head', '헤드', 'load-cell', 'load cell', '로드셀', 'fls', 'arck', 'telescopic', 'telescopin', '적재', 'loading', '40fit', 'als', 'lub', 'telescopi', '텔레스코피', '착상', '텔레스코픽', 'srp', 'spr', '텔레스코프'],
+        'FLS': ['fls'],  # FLS must be its own category before SPD/SPSS steal it
+        'SPSS': ['spss', 'scanner', '스캐너'],  # SPSS before SPD so SPSS items don't go to SPD
+        'SPD': ['spd', 'spreader', '스프레더', '스프레다', 'flipper', '플리퍼', 'trim', 'skew', '트림', '스큐', 'landing', '랜딩', 'head', '헤드', 'load-cell', 'load cell', '로드셀', 'arck', 'telescopic', 'telescopin', '적재', 'loading', '40fit', 'als', 'lub', 'telescopi', '텔레스코피', '착상', '텔레스코픽', 'srp', 'spr', '텔레스코프'],
         'Camera': ['camera', 'cctv', '카메라', 'cnrs'],
         'TPS': ['tps', 'trailer', 'position'],
-        'Anticollision': ['anticollision', 'anti-collision', 'collision', '안티'],
-        'SPSS': ['spss', 'scanner', '스캐너', 'fls'],
+        'Anticollision': ['anticollision', 'anti-collision', 'collision', '안티', '안티콜리젼', '칼바'],
         'CPS': ['cps', 'cable protection', 'lidar', '라이더'],
         
         # Priority 2: Specific Machinery
@@ -50,7 +53,7 @@ def get_armgc_categories():
         'AFE': ['afe', 'active front end'],
         'Drive': ['drive', '드라이브', 'inverter', '인버터', 'driver', '인버커'],
         'ERC': ['erc', 'electronic cam', '전자캠', 'cam'],
-        'Cal-bar': ['cal-bar', 'calbar', 'cal bar', '캘리브레이션', '캘바', '칼바', 'cal.bar'],
+        'Cal-bar': ['cal-bar', 'calbar', 'cal bar', '캘리브레이션', '캘바', 'cal.bar'],
         
         # Priority 3: Large Assembly
         'Gantry': ['gantry', '갠트리', '주행', 'driving', 'wheel', '휠', '고정핀', 'pin', 'rfid', 'photo', '포토', 'min distance', '최소거리', 'bumper', '범퍼', 'rcc'],
@@ -67,6 +70,18 @@ def classify_row(row, req_comment_col, work_desc_col, categories):
     req_comment = str(row.get(req_comment_col, ''))
     work_desc = str(row.get(work_desc_col, ''))
     text = (req_comment + " " + work_desc).lower()
+    
+    # Absolute override: TTDS must win over Twin
+    if 'ttds' in text:
+        return 'TTDS'
+    
+    # M/M must escape E-Room override - check crane type context
+    if '마이크로모션' in text or 'm/m' in text or 'micro motion' in text:
+        return 'M/M'
+    
+    # Backreach must be caught before E-Room catches '차단기' in '백리치 오일압력'
+    if '백리치' in text:
+        return 'Backreach'
     
     # Absolute overrides to prevent keyword stealing
     if "릴레이" in text or "relay" in text or "차단기" in text or "터미널" in text or "콘센트" in text:
@@ -113,7 +128,8 @@ BILINGUAL_TECHNICAL_MAP = {
     '마이크로': 'micro', '모션': 'motion', '웹서버': 'server', '전광판': 'panel',
     '얹힘': 'twist', '칼바': 'anti', '보정스위치': 'collision', '접점': 'contact', '거리': 'distance',
     'rfid': 'anti', '모듈': 'collision', '터미널': 'terminal', '동기': 'plc', '텔레스코프': 'telescopic',
-    '서지': 'afe', 'remote': 'panel', 'manager': 'panel', 'tx link': 'panel'
+    '서지': 'afe', 'remote': 'panel', 'manager': 'panel', 'tx link': 'panel',
+    '착상': 'landing', '주행브레이크': 'storm', '주행 브레이크': 'storm brake'
 }
 
 def get_words(text):
@@ -125,7 +141,7 @@ def get_words(text):
 
 def match_task_list(work_desc, task_words_list, expected_category="", crane_type="QC"):
     if pd.isna(work_desc) or str(work_desc).strip() == "":
-        return "", "", ""
+        return "", "", "", ""
         
     w_words = get_words(str(work_desc))
     w_str_lower = str(work_desc).lower()
@@ -135,20 +151,21 @@ def match_task_list(work_desc, task_words_list, expected_category="", crane_type
     # -------------------------------------------------------------
     # Bridge Map split by Crane Type
     QC_BRIDGE = {
-        'e-room': ['전기실', '기계실', '전실', '전', 'panel', 'acb', 'ups', 'afe', 'tr', 'cmms', '환풍', 'door', 'rcc', '판넬'],
-        'twistlock': ['twist lock', 'twist'],
-        'twin': ['twinlift', 'twin'],
-        'spd': ['spreader', 'spr', 'cable(spd)', 'cable reel(spd)', 'telescopic', 'electric system', 'hyd', 'flipper', 'structure'],
+        'e-room': ['전기실', '기계실', '전실', 'panel', 'acb', 'ups', 'afe', 'tr', 'cmms', '환풍', 'door', 'rcc', '판넬', '릴레이', 'relay', 'scr', 'afr', 'acr'],
+        'twistlock': ['twist lock', 'twistlock'],
+        'ttds': ['ttds', 'twinlift', '컨테이너감지', '20피트'],
+        'twin': ['twinlift', 'twin lift'],
+        'spd': ['spreader', 'spr', 'cable(spd)', 'cable reel(spd)', 'telescopic', 'electric system', 'hyd', 'flipper', 'structure', 'landing', '착상', 'load cell'],
         'cps': ['cps', 'photo'],
-        'gantry': ['gantry', 'storm brake', 'buffer', 'cable reel(g)', 'wheel(g)', 'end buffer'],
+        'gantry': ['gantry', 'storm brake', 'storm brake(g)', 'brake(g)', 'buffer', 'cable reel(g)', 'wheel(g)', 'end buffer', 'anti-collision(g)'],
         'trolley': ['trolley', 'sheave(t)', 'drum(t)', 'wheel(t)', 'rail(t)', 'encoder(t)', 'panel(t)', 'motor(t)'],
         'hoist': ['hoist', 'erc', 'wire rope(h)', 'drum brake', 'sheave(h)', 'kbt', 'drum(h)', 'motor(h)'],
         'cabin': ['cabin', 'boom cabin'],
         'afe': ['afe'],
         'boom': ['boom', 'boom/hoist', 'pylon', 'hinge roller'],
+        'backreach': ['backreach', 'back reach'],
         'gcr': ['cable reel', 'catenary', 'e-chain', 'chain', 'video link', 'fiber cable'],
         'festoon': ['festoon'],
-        'backreach': ['backreach'],
         'camera': ['camera', 'cctv', 'cnrs'],
         'spss': ['spss', 'scanner', 'fls'],
         'anticollision': ['anti-collision', 'anti collision', 'collision', '안티'],
@@ -157,21 +174,22 @@ def match_task_list(work_desc, task_words_list, expected_category="", crane_type
     }
     
     TC_BRIDGE = {
-        'e-room': ['전기실', '기계실', '전실', '전', 'panel', 'acb', 'ups', 'afe', 'tr', 'cmms', '환풍', 'door', 'rcc', '판넬', 'automation', 'web server', 'server', 'tx link', 'plc', 'remote manager'],
+        'e-room': ['전기실', '기계실', '전실', 'panel', 'acb', 'ups', 'afe', 'tr', 'cmms', '환풍', 'door', 'rcc', '판넬', 'automation', 'web server', 'server', 'tx link', 'plc', 'remote manager', '전광판', '데이터 터미널', '케이블 릴 이상'],
         'twistlock': ['twist lock', 'twist', 'cone', 'lock'],
         'short': ['short'],
         'twin': ['twinlift', 'twin'],
-        'spd': ['spreader', 'headblock', 'head block', 'fls', 'telescopic', 'flipper', 'spr', 'arck', 'twist', 'lock'],
+        'spd': ['spreader', 'headblock', 'head block', 'telescopic', 'flipper', 'spr', 'arck'],
+        'fls': ['fls'],
         'cps': ['cps', 'photo', 'lidar'],
-        'gantry': ['gantry', 'safety', 'manhole', 'rcc', 'tps', 'rfid', 'cable reel(g)', 'wheel(g)', 'drive(g)', 'brake(g)', 'reducer(g)', 'cps', 'anti-collision'],
-        'trolley': ['trolley', 'spss', 'jib crane', 'service crane', 'panel(t)', 'motor(t)', 'wheel(t)', 'rail(t)'],
+        'gantry': ['gantry', 'safety', 'manhole', 'rcc', 'rfid', 'cable reel(g)', 'wheel(g)', 'drive(g)', 'brake(g)', 'reducer(g)', 'anti-collision', '주행 엔코더', '주행엔코더', 'encoder(g)', '쳨 브레이크', '휘브레이크'],
+        'trolley': ['trolley', 'spss', 'jib crane', 'service crane', 'panel(t)', 'motor(t)', 'wheel(t)', 'rail(t)', 'encoder(t)', '회합'],
         'hoist': ['hoist', 'erc', 'motor(h)', 'sheave(h)', 'wire rope(h)', 'drum(h)'],
         'afe': ['afe', 'ups', 'acb', 'tr'],
         'gcr': ['cable reel', 'e-chain', 'chain', 'video link', 'fiber cable', '케이블릴', '이체인'],
         'camera': ['camera', 'cctv', 'cnrs'],
-        'spss': ['trolley', 'spss'],
-        'anticollision': ['anti-collision', 'anti collision', 'collision', 'gantry'],
-        'm/m': ['headblock', 'micro motion', 'm/m', 'mm'],
+        'spss': ['spss', '스캐너'],
+        'anticollision': ['anti-collision', 'anti collision', 'collision', 'gantry', '안티콜리젼', '안티 콜리젼', '칼바'],
+        'm/m': ['headblock', 'micro motion', 'm/m', '마이크로모션'],
         'air-condition': ['air-condition', 'air conditioner'],
         'tps': ['tps'],
         'cal-bar': ['e-chain', 'calibrate', 'calibration', 'cps', 'photo', 'anti-collision'],
@@ -224,6 +242,8 @@ def match_task_list(work_desc, task_words_list, expected_category="", crane_type
     best_task = ""
     best_eqp = ""
     best_item = ""
+    best_code = ""
+    best_comp = ""
     best_score = -1
     
     # Expand input words with bilingual synonyms for cross-language matching
@@ -252,6 +272,12 @@ def match_task_list(work_desc, task_words_list, expected_category="", crane_type
         # Specific phrase bonus
         if "micro motion" in w_str_lower and "micro motion" in t_text.lower():
             score += 5000
+        
+        # Storm brake phrase bonus - 주행브레이크/주행 브레이크 should hit Storm Brake(G) not Cable Reel
+        if ("storm" in expanded_w_words or "브레이크" in w_str_lower) and "storm" in t_text.lower():
+            score += 3000
+        if ("주행" in w_str_lower and "브레이크" in w_str_lower) and "storm" in t_text.lower():
+            score += 5000
             
         # Reverse substring check (fallback for mangled words)
         for t_word in t_words:
@@ -278,16 +304,20 @@ def match_task_list(work_desc, task_words_list, expected_category="", crane_type
         if score > best_score:
             best_score = score
             best_task = t_text
-            best_eqp = str(t_tuple[2]).strip()
-            best_item = str(t_tuple[3]).strip()
+            best_eqp = t_tuple[2]
+            best_item = t_tuple[3]
+            best_code = t_tuple[4]
+            best_comp = t_tuple[5]
             
-    # CRITICAL FIX: Dynamic Threshold
-    # If we have a category, we are more lenient (Best fit)
-    threshold = 0.01 if (expected_category and expected_category != "Unclassified") else 0.5
+    # Unclassified category threshold penalty
+    if expected_category == "Unclassified" and best_score < 0.5:
+        return "", "", "", ""
+        
+    # Valid output threshold
+    if best_score >= 0.01:
+        return best_eqp, best_item, best_code, best_comp
     
-    if best_score >= threshold:
-        return best_eqp, best_item, best_task
-    return "", "", ""
+    return "", "", "", ""
 
 def process_single_file(file_path, output_dir=None, crane_type='QC', mapping_path=None):
     if output_dir is None:
@@ -360,14 +390,20 @@ def process_single_file(file_path, output_dir=None, crane_type='QC', mapping_pat
                 desc_col = None
                 eqp_col = None
                 item_col = None
+                code_col = None
+                comp_type_col = None
                 for col in df_map.columns:
                     c_low = str(col).lower().replace(' ', '')
                     if 'workitemdescription' in c_low:
                         desc_col = col
                     elif 'eqpdescription' in c_low:
                         eqp_col = col
+                    elif 'workitemcode' in c_low or ('task' in c_low and 'list' in c_low):
+                        code_col = col
                     elif 'workitem' == c_low or ('workitem' in c_low and 'description' not in c_low and 'code' not in c_low):
                         item_col = col
+                    elif 'componenttype' in c_low:
+                        comp_type_col = col
                         
                 # Fallback to the first column if not found
                 if not desc_col:
@@ -382,32 +418,17 @@ def process_single_file(file_path, output_dir=None, crane_type='QC', mapping_pat
                     
                     eqp_val = str(row.get(eqp_col, "")) if eqp_col and not pd.isna(row.get(eqp_col)) else ""
                     item_val = str(row.get(item_col, "")) if item_col and not pd.isna(row.get(item_col)) else ""
+                    code_val = str(row.get(code_col, "")) if code_col and not pd.isna(row.get(code_col)) else ""
+                    comp_type_val = str(row.get(comp_type_col, "")) if comp_type_col and not pd.isna(row.get(comp_type_col)) else ""
                     
                     # Combine words for fallback overlap matching
                     combined_text = f"{eqp_val} {item_val} {desc_val}"
                     combined_words = get_words(combined_text)
                     
-                    # Store tuple for strict 2-tier funnel: (Desc, Words Set, EQP Description, Work Item)
-                    task_words_list.append((desc_val, combined_words, eqp_val, item_val))
+                    # Store 6-tuple for strict 2-tier funnel: (Desc, Words Set, EQP Description, Work Item, Work Code, Component Type)
+                    task_words_list.append((desc_val, combined_words, eqp_val, item_val, code_val, comp_type_val))
             except Exception as e:
                 print(f"Warning: Could not load task mapping: {e}")
-
-        # Load Component Type mapping from 3rd tab
-        component_type_map = {}  # {keyword_set: (code, full_name)}
-        if mapping_path and os.path.exists(mapping_path):
-            try:
-                df_comp = pd.read_excel(mapping_path, sheet_name='Component type')
-                comp_col = df_comp.columns[0]  # 'component' (short code)
-                name_col = df_comp.columns[1]  # 'Full name'
-                for _, row in df_comp.iterrows():
-                    code = str(row.get(comp_col, "")).strip()
-                    full_name = str(row.get(name_col, "")).strip()
-                    if code and full_name:
-                        keywords = get_words(full_name.lower())
-                        component_type_map[code] = (full_name, keywords)
-                print(f"Loaded {len(component_type_map)} component type codes.")
-            except Exception as e:
-                print(f"Warning: Could not load Component type sheet: {e}")
 
         # Apply classification
         print("Classifying data...")
@@ -431,82 +452,11 @@ def process_single_file(file_path, output_dir=None, crane_type='QC', mapping_pat
             print("Applying rule-based NLP task list mapping...")
             df['Combined_Desc'] = "[요청사항] " + df[req_comment_col].fillna('').astype(str) + " / [작업내용] " + df[work_desc_col].fillna('').astype(str)
             
-            # Use zip(*apply) to directly unpack the tuple into three separate columns!
-            df['Component'], df['Work Item'], df[task_list_col_name] = zip(*df.apply(
+            # Use zip(*apply) to directly unpack the tuple into four separate columns!
+            df['Component'], df['Work Item'], df[task_list_col_name], df['Component Type Code'] = zip(*df.apply(
                 lambda row: match_task_list(str(row.get('Combined_Desc', "")).strip(), task_words_list, expected_category=row.get('Category', ""), crane_type=crane_type), 
                 axis=1
             ))
-
-        # Match Component Type code from 3rd tab using explicit keyword rules
-        if component_type_map:
-            print("Matching Component Type codes...")
-            
-            # Hard-coded keyword -> code rules (most specific first)
-            COMP_TYPE_RULES = [
-                # Electrical / Control
-                ('LS', ['센서', 'sensor', '리미트', 'limit switch', 'proximity', '근접', '푸쉬버튼', 'push button', '리미트스위치']),
-                ('EC', ['엔코더', 'encoder', '캠스위치', 'cam switch', 'overspeed', 'erc', '전자캠', 'cam']),
-                ('CP', ['패널', 'panel', '판넬', 'plc', '제어반', 'control panel', '제어']),
-                ('CT', ['pc', 'computer', '컴퓨터', '모니터', 'monitor', '키보드', 'cmms']),
-                ('EW', ['전기', 'electrical', '전원', 'power', '전압', '접촉기', 'contactor', '퓨즈', 'fuse']),
-                ('RY', ['릴레이', 'relay', '컨택터', 'contactor', 'mc']),
-                ('MD', ['모뎀', 'modem', '통신', 'network', 'ozd', '미디어컨버터', 'converter', 'waveguide']),
-                ('UPS', ['ups', '무정전']),
-                
-                # Mechanical  
-                ('TW', ['트위스트', 'twistlock', 'twist lock', 'twist', '콘', 'cone', '락', 'lock']),
-                ('MR', ['모터', 'motor']),
-                ('MB', ['브레이크', 'brake', '제동']),
-                ('GR', ['감속기', 'reducer', '기어', 'gear']),
-                ('SH', ['커플링', 'coupling', '샤프트', 'shaft', '체인', 'chain', '핀', 'pin', '연결']),
-                ('DP', ['드럼', 'drum', '필로우', 'pillow']),
-                ('WR', ['와이어', 'wire rope', '로프', 'rope']),
-                ('RS', ['시브', 'sheave', '도르래']),
-                ('GD', ['휠', 'wheel', '바퀴']),
-                ('RL', ['레일', 'rail', '클립', 'clip', '패드', 'pad']),
-                ('BM', ['범퍼', 'bumper', '완충', 'absorber', '스프링', 'spring', '버퍼', 'buffer']),
-                ('WB', ['휠브레이크', 'wheel brake']),
-                ('CY', ['실린더', 'cylinder', '소화', 'fm200']),
-                ('SA', ['스톰앵커', 'storm anchor', '풍속', 'storm']),
-                ('FP', ['플리퍼', 'flipper', '가이드', 'guide']),
-                ('LP', ['랜딩', 'landing', '착상']),
-                ('TP', ['toc', '톡']),
-                
-                # Cable / Wire
-                ('CW', ['케이블', 'cable', '와이어', 'wire', '배선', 'patch cord', '단선', '전선']),
-                
-                # Spreader specific
-                ('SPR', ['spr', '스프레더', 'spreader']),
-                ('HYD', ['유압', 'hydraulic', '오일', 'oil']),
-                ('SS', ['센서', 'sensor']),  # lower priority than LS
-                ('TTDS', ['ttds']),
-                
-                # Others
-                ('CM', ['카메라', 'camera', 'cctv', 'cnrs']),
-                ('AC', ['에어컨', 'air con', '냉방', '팬', 'fan', '환풍']),
-                ('LT', ['조명', 'light', '라이트', '전등', 'flasher']),
-                ('LU', ['윤활', 'lubrication', '그리스', 'grease', '로드셀', 'load cell']),
-                ('VL', ['밸브', 'valve', '매니폴드', 'manifold']),
-                ('ROL', ['롤러', 'roller']),
-                ('IR', ['계기', 'instrument', '게이지', 'gauge']),
-                ('MG', ['거더', 'girder']),
-                ('MA', ['머드가드', 'mudguard']),
-                ('CAS', ['얼라인', 'alignment', 'chassis']),
-                ('SPS', ['spss', '스캐너', 'scanner']),
-                ('INS', ['법정', 'inspection', '검사']),
-            ]
-            
-            def match_component_type(row):
-                req = str(row.get(req_comment_col, "")).lower() if req_comment_col in df.columns else ""
-                desc = str(row.get(work_desc_col, "")).lower() if work_desc_col in df.columns else ""
-                search_text = f"{req} {desc}"
-                
-                for code, keywords in COMP_TYPE_RULES:
-                    for kw in keywords:
-                        if kw in search_text:
-                            return code
-                return "OT"  # 'Others' as default
-            df['Component Type'] = df.apply(match_component_type, axis=1)
 
         base_name = os.path.basename(file_path)
 
